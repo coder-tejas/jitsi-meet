@@ -134,7 +134,7 @@ const styles = (theme: Theme) => {
  *
  * @augments Component
  */
-class VideoDeviceSelection extends AbstractDialogTab<IProps, IState> {
+export class VideoDeviceSelection extends AbstractDialogTab<IProps, IState> {
 
     /**
      * Whether current component is mounted or not.
@@ -146,6 +146,11 @@ class VideoDeviceSelection extends AbstractDialogTab<IProps, IState> {
      * unmounted we dispose the tracks.
      */
     _unMounted: boolean;
+
+    /**
+     * Identifies the latest preview request.
+     */
+    _previewRequestId = 0;
 
     /**
      * Initializes a new DeviceSelection instance.
@@ -274,6 +279,8 @@ class VideoDeviceSelection extends AbstractDialogTab<IProps, IState> {
             return;
         }
 
+        const requestId = ++this._previewRequestId;
+
         return this._disposeVideoInputPreview()
             .then(() => createLocalTrack('video', deviceId, 5000))
             .then(jitsiLocalTrack => {
@@ -281,10 +288,8 @@ class VideoDeviceSelection extends AbstractDialogTab<IProps, IState> {
                     return Promise.reject();
                 }
 
-                if (this._unMounted) {
-                    jitsiLocalTrack.dispose();
-
-                    return;
+                if (this._unMounted || requestId !== this._previewRequestId) {
+                    return jitsiLocalTrack.dispose();
                 }
 
                 this.setState({
@@ -293,11 +298,13 @@ class VideoDeviceSelection extends AbstractDialogTab<IProps, IState> {
                 });
             })
             .catch(() => {
-                this.setState({
-                    previewVideoTrack: null,
-                    previewVideoTrackError:
-                        this.props.t('deviceSelection.previewUnavailable')
-                });
+                if (!this._unMounted && requestId === this._previewRequestId) {
+                    this.setState({
+                        previewVideoTrack: null,
+                        previewVideoTrackError:
+                            this.props.t('deviceSelection.previewUnavailable')
+                    });
+                }
             });
     }
 
